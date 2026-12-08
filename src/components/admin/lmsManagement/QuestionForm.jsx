@@ -27,14 +27,17 @@ const QuestionForm = ({ name, form }) => {
 
   // Set default options when question type changes
   useEffect(() => {
+    const currentOptions = form.getFieldValue(["questions", name, "options"]);
     if (questionType === "true_false") {
-      form.setFieldValue(
-        ["questions", name, "options"],
-        [
-          { text: "True", isCorrect: false },
-          { text: "False", isCorrect: false },
-        ],
-      );
+      if (!currentOptions || currentOptions.length === 0) {
+        form.setFieldValue(
+          ["questions", name, "options"],
+          [
+            { text: "True", isCorrect: false },
+            { text: "False", isCorrect: false },
+          ],
+        );
+      }
     } else if (
       questionType === "short_answer" ||
       questionType === "essay" ||
@@ -43,7 +46,7 @@ const QuestionForm = ({ name, form }) => {
       form.setFieldValue(["questions", name, "options"], []);
     } else if (
       questionType === "multiple_choice" &&
-      (!options || options.length === 0)
+      (!currentOptions || currentOptions.length === 0)
     ) {
       form.setFieldValue(
         ["questions", name, "options"],
