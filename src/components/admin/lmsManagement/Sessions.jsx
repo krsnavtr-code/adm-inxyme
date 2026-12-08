@@ -18,6 +18,8 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
   const [loading, setLoading] = useState(false);
   const [isSessionModalVisible, setIsSessionModalVisible] = useState(false);
   const [isTaskModalVisible, setIsTaskModalVisible] = useState(false);
+  const [isTaskListModalVisible, setIsTaskListModalVisible] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [tasksLoading, setTasksLoading] = useState(false);
@@ -46,6 +48,7 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
         });
       }
       setIsTaskModalVisible(false);
+      setEditingTask(null);
       fetchSessions(); // Refresh to update task count
     } catch (error) {
       console.error("Error saving task:", error);
@@ -564,7 +567,7 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
                     <button
                       onClick={() => {
                         setCurrentSessionId(s._id);
-                        setIsTaskModalVisible(true);
+                        setIsTaskListModalVisible(true);
                       }}
                       className="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-black uppercase tracking-wider rounded-xl shadow-sm transition-all"
                     >
@@ -858,12 +861,110 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
         </div>
       )}
 
+      {/* Task List Popup Box */}
+      {isTaskListModalVisible && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+            {(() => {
+              const activeSession = sessions.find(
+                (s) => s._id === currentSessionId
+              );
+              const sessionTasks = activeSession?.tasks || [];
+              return (
+                <>
+                  <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div>
+                      <h3 className="text-lg font-extrabold text-slate-800">
+                        Session Tasks ({sessionTasks.length})
+                      </h3>
+                      {activeSession?.name && (
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {activeSession.name}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingTask(null);
+                          setIsTaskModalVisible(true);
+                        }}
+                        className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition-all"
+                      >
+                        + Add More Task
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsTaskListModalVisible(false)}
+                        className="p-2 text-slate-400 hover:text-slate-600 rounded-lg"
+                        aria-label="Close"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="p-6 overflow-y-auto space-y-3">
+                    {sessionTasks.length === 0 ? (
+                      <div className="text-center py-10 text-slate-400 text-sm">
+                        No tasks added to this session yet. Click &quot;+ Add More Task&quot; to create one.
+                      </div>
+                    ) : (
+                      sessionTasks.map((t, idx) => (
+                        <div
+                          key={t._id || idx}
+                          className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 flex items-start justify-between gap-4"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">
+                                #{idx + 1}
+                              </span>
+                              <h4 className="font-bold text-slate-800 text-sm truncate">
+                                {t.title || "Untitled Task"}
+                              </h4>
+                            </div>
+                            {t.description && (
+                              <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                                {t.description}
+                              </p>
+                            )}
+                            <span className="inline-block mt-2 text-[11px] font-semibold text-slate-400">
+                              {t.questions?.length || 0} Question(s)
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingTask(t);
+                              setIsTaskModalVisible(true);
+                            }}
+                            className="shrink-0 px-3 py-1.5 bg-white hover:bg-blue-50 text-blue-600 border border-blue-200 text-xs font-bold rounded-lg transition-all"
+                          >
+                            Edit
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
+
       {/* External Task Component */}
       <TaskForm
         visible={isTaskModalVisible}
         sessionId={currentSessionId}
+        task={editingTask}
         onSave={handleTaskSubmit}
-        onCancel={() => setIsTaskModalVisible(false)}
+        onCancel={() => {
+          setIsTaskModalVisible(false);
+          setEditingTask(null);
+        }}
       />
     </div>
   );
