@@ -19,6 +19,7 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
   const [isSessionModalVisible, setIsSessionModalVisible] = useState(false);
   const [isTaskModalVisible, setIsTaskModalVisible] = useState(false);
   const [isTaskListModalVisible, setIsTaskListModalVisible] = useState(false);
+  const [sessionTasksList, setSessionTasksList] = useState([]);
   const [editingTask, setEditingTask] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
   const [currentSessionId, setCurrentSessionId] = useState(null);
@@ -50,8 +51,25 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
       setIsTaskModalVisible(false);
       setEditingTask(null);
       fetchSessions(); // Refresh to update task count
+      if (currentSessionId) {
+        await fetchSessionTasks(currentSessionId);
+      }
     } catch (error) {
       console.error("Error saving task:", error);
+    } finally {
+      setTasksLoading(false);
+    }
+  };
+
+  const fetchSessionTasks = async (sessionId) => {
+    try {
+      setTasksLoading(true);
+      const res = await getTasksBySession(sessionId);
+      const tasksData = Array.isArray(res) ? res : res?.data || [];
+      setSessionTasksList(tasksData);
+    } catch (error) {
+      console.error("Error fetching session tasks:", error);
+      setSessionTasksList([]);
     } finally {
       setTasksLoading(false);
     }
@@ -567,7 +585,9 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
                     <button
                       onClick={() => {
                         setCurrentSessionId(s._id);
+                        setSessionTasksList([]);
                         setIsTaskListModalVisible(true);
+                        fetchSessionTasks(s._id);
                       }}
                       className="px-4 py-2 bg-blue-50 hover:bg-blue-100 text-blue-600 text-xs font-black uppercase tracking-wider rounded-xl shadow-sm transition-all"
                     >
@@ -869,7 +889,7 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
               const activeSession = sessions.find(
                 (s) => s._id === currentSessionId
               );
-              const sessionTasks = activeSession?.tasks || [];
+              const sessionTasks = sessionTasksList;
               return (
                 <>
                   <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -906,7 +926,11 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
                   </div>
 
                   <div className="p-6 overflow-y-auto space-y-3">
-                    {sessionTasks.length === 0 ? (
+                    {tasksLoading ? (
+                      <div className="text-center py-10 text-slate-400 text-sm">
+                        Loading tasks...
+                      </div>
+                    ) : sessionTasks.length === 0 ? (
                       <div className="text-center py-10 text-slate-400 text-sm">
                         No tasks added to this session yet. Click &quot;+ Add More Task&quot; to create one.
                       </div>
