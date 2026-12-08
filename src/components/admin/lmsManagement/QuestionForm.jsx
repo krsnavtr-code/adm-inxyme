@@ -25,27 +25,25 @@ const QuestionForm = ({ name, form }) => {
     "multiple_choice";
   const options = Form.useWatch(["questions", name, "options"], form) || [];
 
-  // Set default options when question type changes
-  useEffect(() => {
+  // Set default options only when the user changes question type
+  const handleQuestionTypeChange = (nextType) => {
     const currentOptions = form.getFieldValue(["questions", name, "options"]);
-    if (questionType === "true_false") {
-      if (!currentOptions || currentOptions.length === 0) {
-        form.setFieldValue(
-          ["questions", name, "options"],
-          [
-            { text: "True", isCorrect: false },
-            { text: "False", isCorrect: false },
-          ],
-        );
-      }
+    if (nextType === "true_false") {
+      form.setFieldValue(
+        ["questions", name, "options"],
+        [
+          { text: "True", isCorrect: false },
+          { text: "False", isCorrect: false },
+        ],
+      );
     } else if (
-      questionType === "short_answer" ||
-      questionType === "essay" ||
-      questionType === "fill_in_blank"
+      nextType === "short_answer" ||
+      nextType === "essay" ||
+      nextType === "fill_in_blank"
     ) {
       form.setFieldValue(["questions", name, "options"], []);
     } else if (
-      questionType === "multiple_choice" &&
+      (nextType === "multiple_choice" || nextType === "matching") &&
       (!currentOptions || currentOptions.length === 0)
     ) {
       form.setFieldValue(
@@ -56,7 +54,7 @@ const QuestionForm = ({ name, form }) => {
         ],
       );
     }
-  }, [questionType, name, form]);
+  };
 
   const renderOptions = () => {
     switch (questionType) {
@@ -260,7 +258,10 @@ const QuestionForm = ({ name, form }) => {
             ]}
             className="mb-0"
           >
-            <Select className="h-[42px] [&_.ant-select-selector]:!rounded-xl [&_.ant-select-selector]:!border-slate-200 [&_.ant-select-selector]:!h-full [&_.ant-select-selector]:!flex [&_.ant-select-selector]:!items-center">
+            <Select
+              onChange={handleQuestionTypeChange}
+              className="h-[42px] [&_.ant-select-selector]:!rounded-xl [&_.ant-select-selector]:!border-slate-200 [&_.ant-select-selector]:!h-full [&_.ant-select-selector]:!flex [&_.ant-select-selector]:!items-center"
+            >
               {questionTypes.map((type) => (
                 <Option key={type.value} value={type.value}>
                   <span className="font-semibold text-slate-700">
