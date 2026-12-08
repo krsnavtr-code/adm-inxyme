@@ -65,7 +65,15 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
     try {
       setTasksLoading(true);
       const res = await getTasksBySession(sessionId);
-      const tasksData = Array.isArray(res) ? res : res?.data || [];
+      const tasksData = Array.isArray(res)
+        ? res
+        : Array.isArray(res?.tasks)
+          ? res.tasks
+          : Array.isArray(res?.data)
+            ? res.data
+            : Array.isArray(res?.data?.tasks)
+              ? res.data.tasks
+              : [];
       setSessionTasksList(tasksData);
     } catch (error) {
       console.error("Error fetching session tasks:", error);
@@ -889,7 +897,9 @@ const Sessions = ({ sprintId, sprint, onClose }) => {
               const activeSession = sessions.find(
                 (s) => s._id === currentSessionId
               );
-              const sessionTasks = sessionTasksList;
+              const sessionTasks = Array.isArray(sessionTasksList)
+                ? sessionTasksList
+                : [];
               return (
                 <>
                   <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
