@@ -93,7 +93,7 @@ const ReviewsPage = () => {
     return `${siteBaseUrl}/review?type=video`;
   }, [siteBaseUrl]);
 
-  // Construct absolute video URL
+  // Construct absolute video/media URL (preserving /api prefix for proxy routing)
   const getVideoUrl = (url) => {
     if (!url) return "";
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
@@ -102,13 +102,17 @@ const ReviewsPage = () => {
       (window.location.hostname === "localhost" ||
         window.location.hostname === "127.0.0.1");
 
-    let apiHost =
+    let apiBase =
       import.meta.env.VITE_API_URL ||
       import.meta.env.VITE_API_BASE_URL ||
-      (isLocal ? "http://localhost:4002" : "https://www.inxyme.com");
+      (isLocal ? "http://localhost:4002/api" : "https://www.inxyme.com/api");
 
-    apiHost = apiHost.replace(/\/api\/?$/, "").replace(/\/$/, "");
-    return `${apiHost}${url.startsWith("/") ? "" : "/"}${url}`;
+    apiBase = apiBase.replace(/\/$/, "");
+    if (!apiBase.endsWith("/api")) {
+      apiBase = `${apiBase}/api`;
+    }
+    const cleanPath = url.replace(/^(\/?uploads\/+)+/i, "").replace(/^\/+/, "");
+    return `${apiBase}/uploads/${cleanPath}`;
   };
 
   // Load Courses for dropdowns
