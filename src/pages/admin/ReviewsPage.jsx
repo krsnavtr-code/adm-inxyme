@@ -66,6 +66,7 @@ const ReviewsPage = () => {
   const [selectedReview, setSelectedReview] = useState(null);
   const [adminNoteInput, setAdminNoteInput] = useState("");
   const [noteModalOpen, setNoteModalOpen] = useState(false);
+  const [reviewTypeInput, setReviewTypeInput] = useState("text");
 
   // Video Player Modal State
   const [videoModalOpen, setVideoModalOpen] = useState(false);
@@ -190,12 +191,13 @@ const ReviewsPage = () => {
   ]);
 
   // Handle Verify / Status update
-  const handleUpdateStatus = async (id, newStatus, note = "") => {
+  const handleUpdateStatus = async (id, newStatus, note = "", reviewType = undefined) => {
     setActionLoadingId(id);
     try {
       const res = await reviewApi.updateReviewStatus(id, {
         status: newStatus,
         adminNote: note,
+        ...(reviewType ? { reviewType } : {}),
       });
       if (res?.success) {
         toast.success(
@@ -903,14 +905,15 @@ const ReviewsPage = () => {
                       </button>
                     )}
 
-                    {/* Note button */}
+                    {/* Edit / Note button */}
                     <button
                       onClick={() => {
                         setSelectedReview(review);
                         setAdminNoteInput(review.adminNote || "");
+                        setReviewTypeInput(review.reviewType || "text");
                         setNoteModalOpen(true);
                       }}
-                      title="Add or Edit Admin Note"
+                      title="Edit Review Type or Admin Note"
                       className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
                     >
                       <Sparkles className="w-4 h-4" />
@@ -965,7 +968,7 @@ const ReviewsPage = () => {
           <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-bold text-gray-900">
-                Admin Note for {selectedReview.studentName}
+                Edit Review: {selectedReview.studentName}
               </h3>
               <button
                 onClick={() => setNoteModalOpen(false)}
@@ -973,6 +976,19 @@ const ReviewsPage = () => {
               >
                 ✕
               </button>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-700 mb-1">
+                Review Type:
+              </label>
+              <select
+                value={reviewTypeInput}
+                onChange={(e) => setReviewTypeInput(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+              >
+                <option value="text">Written / Text</option>
+                <option value="video">Video</option>
+              </select>
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-700 mb-1">
@@ -995,11 +1011,16 @@ const ReviewsPage = () => {
               </button>
               <button
                 onClick={() =>
-                  handleUpdateStatus(selectedReview._id, selectedReview.status, adminNoteInput)
+                  handleUpdateStatus(
+                    selectedReview._id,
+                    selectedReview.status,
+                    adminNoteInput,
+                    reviewTypeInput
+                  )
                 }
                 className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-sm font-semibold shadow-sm"
               >
-                Save Note
+                Save Changes
               </button>
             </div>
           </div>
