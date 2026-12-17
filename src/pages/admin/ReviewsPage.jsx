@@ -914,9 +914,9 @@ const ReviewsPage = () => {
                         setNoteModalOpen(true);
                       }}
                       title="Edit Review Type or Admin Note"
-                      className="p-1.5 text-gray-400 hover:text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
+                      className="px-2.5 py-1 text-xs font-medium text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors"
                     >
-                      <Sparkles className="w-4 h-4" />
+                      Edit
                     </button>
 
                     {/* Delete button */}
