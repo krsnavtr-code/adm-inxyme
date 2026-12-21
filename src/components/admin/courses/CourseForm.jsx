@@ -1527,7 +1527,7 @@ export const CourseForm = ({ isEdit = false }) => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               Detailed Description *
             </label>
-            <div className="prose max-w-none [&_.ql-toolbar]:sticky [&_.ql-toolbar]:top-0 [&_.ql-toolbar]:z-20 [&_.ql-toolbar]:bg-white [&_.ql-toolbar]:shadow-sm">
+            <div className="prose max-w-none [&_.ql-toolbar]:sticky [&_.ql-toolbar]:top-0 [&_.ql-toolbar]:z-20 [&_.ql-toolbar]:bg-white [&_.ql-toolbar]:shadow-sm [&_.ql-container]:max-h-[80vh] [&_.ql-container]:overflow-y-auto">
               <Controller
                 name="description"
                 control={control}
@@ -1578,7 +1578,7 @@ export const CourseForm = ({ isEdit = false }) => {
             <label className="block text-sm font-medium text-gray-700 mb-1">
               About Course in India
             </label>
-            <div className="prose max-w-none [&_.ql-toolbar]:sticky [&_.ql-toolbar]:top-0 [&_.ql-toolbar]:z-20 [&_.ql-toolbar]:bg-white [&_.ql-toolbar]:shadow-sm">
+            <div className="prose max-w-none [&_.ql-toolbar]:sticky [&_.ql-toolbar]:top-0 [&_.ql-toolbar]:z-20 [&_.ql-toolbar]:bg-white [&_.ql-toolbar]:shadow-sm [&_.ql-container]:max-h-[80vh] [&_.ql-container]:overflow-y-auto">
               <Controller
                 name="aboutCourseInIndia"
                 control={control}
