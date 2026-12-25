@@ -5,6 +5,7 @@ import {
   FaSearch,
   FaEdit,
   FaTrash,
+  FaExternalLinkAlt,
   FaFilePdf,
   FaDownload,
   FaPaperPlane,
@@ -314,6 +315,22 @@ const CoursesList = () => {
                     </td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end space-x-1">
+                        <a
+                          href={`${
+                            import.meta.env.VITE_WEBSITE_URL ||
+                            (typeof window !== "undefined" &&
+                            (window.location.hostname === "localhost" ||
+                              window.location.hostname === "127.0.0.1")
+                              ? "http://localhost:3000"
+                              : "https://www.inxyme.com")
+                          }/course/${course.slug || course._id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 text-teal-600 hover:bg-white border border-transparent hover:border-teal-100 rounded shadow-sm"
+                          title="View Live Course"
+                        >
+                          <FaExternalLinkAlt size={11} />
+                        </a>
                         <Link
                           to={`/admin/courses/${course._id}/edit`}
                           className="p-1.5 text-blue-500 hover:bg-white border border-transparent hover:border-blue-100 rounded shadow-sm"
