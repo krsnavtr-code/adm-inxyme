@@ -132,3 +132,69 @@ export const assignStudentsToBatch = async (batchId, studentIds) => {
     throw error;
   }
 };
+
+// Upload a recording video file to /api/upload/video with progress tracking
+export const uploadBatchRecordingVideo = async (file, onProgress) => {
+  try {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const response = await axios.post("/upload/video", formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+      timeout: 600000, // 10 minutes for large lecture videos (up to 500MB)
+      onUploadProgress: (progressEvent) => {
+        if (onProgress && progressEvent.total) {
+          const percent = Math.round(
+            (progressEvent.loaded * 100) / progressEvent.total,
+          );
+          onProgress(percent);
+        }
+      },
+    });
+
+    return response.data;
+  } catch (error) {
+    console.error("Error uploading recording video:", error);
+    throw error;
+  }
+};
+
+// Get recordings for a batch
+export const getBatchRecordings = async (batchId) => {
+  try {
+    const response = await axios.get(`/batches/${batchId}/recordings`);
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching batch recordings:", error);
+    throw error;
+  }
+};
+
+// Save recording metadata/link to a batch
+export const addBatchRecording = async (batchId, recordingData) => {
+  try {
+    const response = await axios.post(
+      `/batches/${batchId}/recordings`,
+      recordingData,
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error adding batch recording:", error);
+    throw error;
+  }
+};
+
+// Delete a recording from a batch
+export const deleteBatchRecording = async (batchId, recordingId) => {
+  try {
+    const response = await axios.delete(
+      `/batches/${batchId}/recordings/${recordingId}`,
+    );
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting batch recording:", error);
+    throw error;
+  }
+};

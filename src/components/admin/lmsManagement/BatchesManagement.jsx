@@ -19,7 +19,11 @@ import {
   FaLayerGroup,
   FaExternalLinkAlt,
   FaCheckCircle,
-  FaGraduationCap
+  FaGraduationCap,
+  FaCloudUploadAlt,
+  FaPlay,
+  FaLink,
+  FaFilm
 } from "react-icons/fa";
 import {
   getBatches,
@@ -27,7 +31,11 @@ import {
   updateBatch,
   deleteBatch,
   getCourseEnrolledUsers,
-  assignStudentsToBatch
+  assignStudentsToBatch,
+  getBatchRecordings,
+  addBatchRecording,
+  deleteBatchRecording,
+  uploadBatchRecordingVideo
 } from "../../../api/batchApi";
 import { getCourses } from "../../../api/courseApi";
 
@@ -60,6 +68,24 @@ const BatchesManagement = () => {
   const [isStudentsDrawerOpen, setIsStudentsDrawerOpen] = useState(false);
   const [viewingBatch, setViewingBatch] = useState(null);
   const [savingStudents, setSavingStudents] = useState(false);
+
+  // Batch Recordings Modal State
+  const [isRecordingsModalOpen, setIsRecordingsModalOpen] = useState(false);
+  const [recordingBatch, setRecordingBatch] = useState(null);
+  const [batchRecordings, setBatchRecordings] = useState([]);
+  const [loadingRecordings, setLoadingRecordings] = useState(false);
+  const [recordingSourceType, setRecordingSourceType] = useState("upload");
+  const [recordingFile, setRecordingFile] = useState(null);
+  const [recordingUploadProgress, setRecordingUploadProgress] = useState(0);
+  const [uploadingRecording, setUploadingRecording] = useState(false);
+  const [deletingRecordingId, setDeletingRecordingId] = useState(null);
+  const [recordingForm, setRecordingForm] = useState({
+    title: "",
+    description: "",
+    videoUrl: "",
+    duration: "",
+    recordedDate: new Date().toISOString().split("T")[0],
+  });
 
   // Form State
   const [formData, setFormData] = useState({
@@ -265,6 +291,174 @@ const BatchesManagement = () => {
       toast.error(err.response?.data?.message || "Failed to update batch students");
     } finally {
       setSavingStudents(false);
+    }
+  };
+
+  // Resolve playable recording URL for Admin preview
+  const resolveAdminRecordingUrl = (url) => {
+    if (!url) return "";
+    if (url.startsWith("http://") || url.startsWith("https://")) return url;
+    const apiBase =
+      import.meta.env.VITE_API_BASE_URL || "https://www.inxyme.com/api";
+    const origin = apiBase.replace(/\/api\/?$/, "");
+    return `${origin}${url.startsWith("/") ? "" : "/"}${url}`;
+  };
+
+  // Open Upload / Manage Recordings Modal for a batch
+  const handleOpenRecordingsModal = async (batch) => {
+    setRecordingBatch(batch);
+    setBatchRecordings(Array.isArray(batch.recordings) ? batch.recordings : []);
+    setRecordingSourceType("upload");
+    setRecordingFile(null);
+    setRecordingUploadProgress(0);
+    setRecordingForm({
+      title: "",
+      description: "",
+      videoUrl: "",
+      duration: "",
+      recordedDate: new Date().toISOString().split("T")[0],
+    });
+    setIsRecordingsModalOpen(true);
+
+    try {
+      setLoadingRecordings(true);
+      const res = await getBatchRecordings(batch._id);
+      if (res?.success && Array.isArray(res.recordings)) {
+        setBatchRecordings(res.recordings);
+      }
+    } catch (err) {
+      console.error("Error loading batch recordings:", err);
+    } finally {
+      setLoadingRecordings(false);
+    }
+  };
+
+  const handleRecordingFileSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const maxBytes = 500 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error("Video file exceeds 500MB limit.");
+      return;
+    }
+
+    setRecordingFile(file);
+    if (!recordingForm.title.trim()) {
+      const cleanName = file.name
+        .replace(/\.[^/.]+$/, "")
+        .replace(/[-_]+/g, " ")
+        .trim();
+      setRecordingForm((prev) => ({ ...prev, title: cleanName }));
+    }
+  };
+
+  const handleUploadBatchRecording = async (e) => {
+    e.preventDefault();
+    if (!recordingBatch) return;
+
+    if (!recordingForm.title.trim()) {
+      toast.error("Please enter a recording title.");
+      return;
+    }
+
+    if (recordingSourceType === "upload" && !recordingFile) {
+      toast.error("Please choose a video file to upload.");
+      return;
+    }
+
+    if (recordingSourceType === "link" && !recordingForm.videoUrl.trim()) {
+      toast.error("Please paste a valid recording URL.");
+      return;
+    }
+
+    try {
+      setUploadingRecording(true);
+      setRecordingUploadProgress(0);
+
+      let finalVideoUrl = recordingForm.videoUrl.trim();
+      let fileName = "";
+      let fileSize = 0;
+      let mimetype = "";
+
+      if (recordingSourceType === "upload" && recordingFile) {
+        const uploadRes = await uploadBatchRecordingVideo(
+          recordingFile,
+          (pct) => setRecordingUploadProgress(pct),
+        );
+        const uploadedData = uploadRes?.data || uploadRes;
+        finalVideoUrl = uploadedData?.url || uploadedData?.path;
+        fileName = uploadedData?.originalName || uploadedData?.name || recordingFile.name;
+        fileSize = uploadedData?.size || recordingFile.size;
+        mimetype = uploadedData?.mimetype || recordingFile.type;
+
+        if (!finalVideoUrl) {
+          throw new Error("Video upload succeeded but no playback URL was returned.");
+        }
+      }
+
+      const saveRes = await addBatchRecording(recordingBatch._id, {
+        title: recordingForm.title.trim(),
+        description: recordingForm.description.trim(),
+        videoUrl: finalVideoUrl,
+        fileName,
+        duration: recordingForm.duration.trim(),
+        recordedDate: recordingForm.recordedDate || new Date().toISOString(),
+        size: fileSize,
+        mimetype,
+        sourceType: recordingSourceType,
+      });
+
+      if (saveRes?.success) {
+        toast.success("Recording uploaded and published to Student Panel!");
+        const updatedList = Array.isArray(saveRes.recordings)
+          ? [...saveRes.recordings].sort(
+              (a, b) =>
+                new Date(b.recordedDate || b.createdAt || 0) -
+                new Date(a.recordedDate || a.createdAt || 0),
+            )
+          : [];
+        setBatchRecordings(updatedList);
+        setRecordingFile(null);
+        setRecordingUploadProgress(0);
+        setRecordingForm({
+          title: "",
+          description: "",
+          videoUrl: "",
+          duration: "",
+          recordedDate: new Date().toISOString().split("T")[0],
+        });
+        await fetchInitialData();
+      }
+    } catch (err) {
+      console.error("Error uploading batch recording:", err);
+      toast.error(
+        err.response?.data?.message ||
+          err.message ||
+          "Failed to upload recording",
+      );
+    } finally {
+      setUploadingRecording(false);
+    }
+  };
+
+  const handleDeleteBatchRecording = async (recordingId) => {
+    if (!recordingBatch) return;
+    if (!window.confirm("Remove this class recording from the batch?")) return;
+
+    try {
+      setDeletingRecordingId(recordingId);
+      const res = await deleteBatchRecording(recordingBatch._id, recordingId);
+      if (res?.success) {
+        toast.success("Recording removed.");
+        setBatchRecordings((prev) => prev.filter((r) => r._id !== recordingId));
+        await fetchInitialData();
+      }
+    } catch (err) {
+      console.error("Error deleting recording:", err);
+      toast.error(err.response?.data?.message || "Failed to delete recording");
+    } finally {
+      setDeletingRecordingId(null);
     }
   };
 
@@ -686,33 +880,47 @@ const BatchesManagement = () => {
                 </div>
 
                 {/* Batch Action Footer */}
-                <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-2">
+                <div className="p-4 bg-gray-50 border-t border-gray-100 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenStudentsDrawer(batch)}
+                      className="px-3 py-1.5 bg-white border border-gray-200 hover:border-indigo-400 text-indigo-600 hover:text-indigo-800 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    >
+                      <FaUsers /> Manage Students ({studentCount})
+                    </button>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(batch)}
+                        className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors cursor-pointer"
+                        title="Edit Batch Details"
+                      >
+                        <FaEdit className="text-sm" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBatch(batch._id, batch.name)}
+                        className="p-2 text-gray-500 hover:text-red-600 hover:bg-white rounded-lg transition-colors cursor-pointer"
+                        title="Delete Batch"
+                      >
+                        <FaTrash className="text-sm" />
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => handleOpenStudentsDrawer(batch)}
-                    className="px-3 py-1.5 bg-white border border-gray-200 hover:border-indigo-400 text-indigo-600 hover:text-indigo-800 text-xs font-bold rounded-xl flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                    onClick={() => handleOpenRecordingsModal(batch)}
+                    className="w-full px-3 py-2 bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 hover:text-rose-800 text-xs font-bold rounded-xl flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    <FaUsers /> Manage Students ({studentCount})
+                    <FaCloudUploadAlt className="text-sm" />
+                    <span>Upload Recording</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-white text-rose-700 border border-rose-200 text-[10px] font-extrabold">
+                      {batch.recordings?.length || 0}
+                    </span>
                   </button>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEditModal(batch)}
-                      className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-white rounded-lg transition-colors cursor-pointer"
-                      title="Edit Batch Details"
-                    >
-                      <FaEdit className="text-sm" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteBatch(batch._id, batch.name)}
-                      className="p-2 text-gray-500 hover:text-red-600 hover:bg-white rounded-lg transition-colors cursor-pointer"
-                      title="Delete Batch"
-                    >
-                      <FaTrash className="text-sm" />
-                    </button>
-                  </div>
                 </div>
               </div>
             );
@@ -1187,6 +1395,315 @@ const BatchesManagement = () => {
                 className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all disabled:opacity-50 cursor-pointer shadow-md shadow-indigo-600/20"
               >
                 {savingStudents ? "Updating..." : "Save Student Allocation"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ============================================================== */}
+      {/* UPLOAD & MANAGE BATCH RECORDINGS MODAL                         */}
+      {/* ============================================================== */}
+      {isRecordingsModalOpen && recordingBatch && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/50 backdrop-blur-xs">
+          <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-gray-200 max-h-[92vh] flex flex-col overflow-hidden animate-in zoom-in-95">
+            {/* Modal Header */}
+            <div className="p-6 border-b border-gray-100 flex items-center justify-between">
+              <div>
+                <span className="text-[10px] font-black uppercase tracking-wider text-rose-600 block">
+                  Batch Class Recordings
+                </span>
+                <h3 className="text-xl font-bold text-gray-900 mt-0.5">
+                  {recordingBatch.name} ({recordingBatch.code})
+                </h3>
+                <p className="text-xs text-gray-500 mt-0.5">
+                  Upload recorded lectures here. All students assigned to this batch will see them in their Smart Board Recordings page.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsRecordingsModalOpen(false)}
+                className="p-2 text-gray-400 hover:text-gray-600 rounded-xl hover:bg-gray-100 cursor-pointer"
+              >
+                <FaTimes />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Left: Upload Recording Form */}
+              <form
+                onSubmit={handleUploadBatchRecording}
+                className="lg:col-span-6 space-y-4 bg-gray-50/70 border border-gray-200 rounded-2xl p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <FaCloudUploadAlt className="text-rose-600" />
+                    <span>Add New Recording</span>
+                  </h4>
+
+                  <div className="inline-flex rounded-xl bg-white border border-gray-200 p-0.5 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setRecordingSourceType("upload")}
+                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
+                        recordingSourceType === "upload"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      <FaFilm /> File
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRecordingSourceType("link")}
+                      className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer flex items-center gap-1 ${
+                        recordingSourceType === "link"
+                          ? "bg-indigo-600 text-white"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      <FaLink /> URL
+                    </button>
+                  </div>
+                </div>
+
+                {recordingSourceType === "upload" ? (
+                  <div className="space-y-2">
+                    <label className="block text-xs font-semibold text-gray-700">
+                      Video File (MP4, WebM, MOV, MKV — Max 500MB) <span className="text-red-500">*</span>
+                    </label>
+                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-white rounded-2xl p-4 cursor-pointer transition-colors text-center">
+                      <FaCloudUploadAlt className="text-2xl text-indigo-500 mb-1.5" />
+                      <span className="text-xs font-bold text-gray-800">
+                        {recordingFile ? recordingFile.name : "Click to select class recording video"}
+                      </span>
+                      <span className="text-[11px] text-gray-500 mt-0.5">
+                        {recordingFile
+                          ? `${(recordingFile.size / (1024 * 1024)).toFixed(2)} MB`
+                          : "Supports MP4, WebM, MOV, MKV"}
+                      </span>
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime,video/x-matroska,video/x-m4v,.mp4,.webm,.mov,.mkv,.m4v"
+                        onChange={handleRecordingFileSelect}
+                        disabled={uploadingRecording}
+                        className="hidden"
+                      />
+                    </label>
+
+                    {uploadingRecording && recordingUploadProgress > 0 && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-[11px] font-semibold text-indigo-700">
+                          <span>Uploading video...</span>
+                          <span>{recordingUploadProgress}%</span>
+                        </div>
+                        <div className="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-indigo-600 transition-all duration-200"
+                            style={{ width: `${recordingUploadProgress}%` }}
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Recording Video URL (YouTube / Google Drive / MP4 Link) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="url"
+                      value={recordingForm.videoUrl}
+                      onChange={(e) =>
+                        setRecordingForm({ ...recordingForm, videoUrl: e.target.value })
+                      }
+                      placeholder="https://youtu.be/... or https://drive.google.com/..."
+                      className="w-full px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Recording Title <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={recordingForm.title}
+                    onChange={(e) =>
+                      setRecordingForm({ ...recordingForm, title: e.target.value })
+                    }
+                    placeholder="e.g., Lecture 04 - Hooks & State Management"
+                    className="w-full px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Class Date
+                    </label>
+                    <input
+                      type="date"
+                      value={recordingForm.recordedDate}
+                      onChange={(e) =>
+                        setRecordingForm({ ...recordingForm, recordedDate: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Duration (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={recordingForm.duration}
+                      onChange={(e) =>
+                        setRecordingForm({ ...recordingForm, duration: e.target.value })
+                      }
+                      placeholder="e.g., 1h 15m"
+                      className="w-full px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">
+                    Topics Covered / Notes (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={recordingForm.description}
+                    onChange={(e) =>
+                      setRecordingForm({ ...recordingForm, description: e.target.value })
+                    }
+                    placeholder="Summary of concepts covered in this class..."
+                    className="w-full px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl focus:ring-1 focus:ring-indigo-500 outline-none resize-none"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={uploadingRecording}
+                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
+                >
+                  <FaCloudUploadAlt />
+                  <span>
+                    {uploadingRecording
+                      ? recordingUploadProgress > 0
+                        ? `Uploading (${recordingUploadProgress}%)...`
+                        : "Saving Recording..."
+                      : "Upload & Publish Recording"}
+                  </span>
+                </button>
+              </form>
+
+              {/* Right: Uploaded Recordings List */}
+              <div className="lg:col-span-6 space-y-3 flex flex-col">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+                    <FaVideo className="text-indigo-600" />
+                    <span>Uploaded Recordings ({batchRecordings.length})</span>
+                  </h4>
+                </div>
+
+                {loadingRecordings ? (
+                  <div className="flex-1 flex items-center justify-center py-12 text-xs text-gray-500">
+                    Loading recordings...
+                  </div>
+                ) : batchRecordings.length === 0 ? (
+                  <div className="flex-1 flex flex-col items-center justify-center py-12 px-4 text-center border border-dashed border-gray-200 rounded-2xl bg-gray-50/40">
+                    <FaFilm className="text-3xl text-gray-300 mb-2" />
+                    <p className="text-xs font-bold text-gray-700">No Recordings Uploaded Yet</p>
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Upload a video file or paste a class link on the left to share it with students in this batch.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5 max-h-[440px] overflow-y-auto pr-1">
+                    {batchRecordings.map((rec) => (
+                      <div
+                        key={rec._id}
+                        className="p-3.5 rounded-2xl border border-gray-200 bg-white hover:border-indigo-200 transition-colors space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  rec.sourceType === "link"
+                                    ? "bg-purple-50 text-purple-700 border border-purple-200"
+                                    : "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                }`}
+                              >
+                                {rec.sourceType === "link" ? "External Link" : "Uploaded Video"}
+                              </span>
+                              {rec.duration && (
+                                <span className="text-[10px] font-semibold text-gray-500">
+                                  • {rec.duration}
+                                </span>
+                              )}
+                              {rec.size > 0 && (
+                                <span className="text-[10px] text-gray-400">
+                                  • {(rec.size / (1024 * 1024)).toFixed(1)} MB
+                                </span>
+                              )}
+                            </div>
+                            <h5 className="text-xs font-bold text-gray-900 truncate">
+                              {rec.title}
+                            </h5>
+                            <p className="text-[11px] text-gray-400 mt-0.5">
+                              {rec.recordedDate
+                                ? new Date(rec.recordedDate).toLocaleDateString()
+                                : ""}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <a
+                              href={resolveAdminRecordingUrl(rec.videoUrl)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                              title="Play / Open Recording"
+                            >
+                              <FaPlay className="text-[10px]" />
+                            </a>
+                            <button
+                              type="button"
+                              disabled={deletingRecordingId === rec._id}
+                              onClick={() => handleDeleteBatchRecording(rec._id)}
+                              className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer disabled:opacity-50"
+                              title="Delete Recording"
+                            >
+                              <FaTrash className="text-[11px]" />
+                            </button>
+                          </div>
+                        </div>
+
+                        {rec.description && (
+                          <p className="text-[11px] text-gray-600 line-clamp-2">
+                            {rec.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-4 bg-gray-50 border-t border-gray-100 flex items-center justify-end">
+              <button
+                type="button"
+                onClick={() => setIsRecordingsModalOpen(false)}
+                className="px-5 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-bold rounded-xl cursor-pointer"
+              >
+                Done
               </button>
             </div>
           </div>
