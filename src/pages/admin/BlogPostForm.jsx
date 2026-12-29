@@ -180,10 +180,8 @@ const BlogPostForm = () => {
       .trim();
   };
 
-  const handleTitleChange = (e) => {
-    const title = e.target.value;
-    const slug = generateSlug(title);
-    form.setFieldsValue({ slug });
+  const handleTitleChange = () => {
+    // Slug/URL is managed separately and not auto-linked to title
   };
 
   if (loading) {
