@@ -3,18 +3,41 @@ import api from './axios';
 // Get all blog posts with pagination and filtering
 export const getBlogPosts = async (params = {}) => {
   try {
-    const { page = 1, limit = 10, category, status = 'published' } = params;
+    const { page = 1, limit = 10, category, status = 'published', search, sort, sortBy } = params;
     const response = await api.get('/blog/posts', {
       params: {
         page,
         limit,
         ...(category && { category }),
+        ...(search && { search }),
+        ...((sort || sortBy) && { sort: sort || sortBy }),
         status
       }
     });
     return response.data;
   } catch (error) {
     console.error('Error fetching blog posts:', error);
+    throw error;
+  }
+};
+
+// Admin: Get all blog posts (including drafts and archived)
+export const getAdminBlogPosts = async (params = {}) => {
+  try {
+    const { page = 1, limit = 50, category, status, search, sort, sortBy } = params;
+    const response = await api.get('/blog/admin/posts', {
+      params: {
+        page,
+        limit,
+        ...(category && { category }),
+        ...(status && { status }),
+        ...(search && { search }),
+        ...((sort || sortBy) && { sort: sort || sortBy }),
+      }
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Error fetching admin blog posts:', error);
     throw error;
   }
 };

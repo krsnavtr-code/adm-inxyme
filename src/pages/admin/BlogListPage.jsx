@@ -21,7 +21,7 @@ import {
   PictureOutlined,
   EyeOutlined,
 } from "@ant-design/icons";
-import { getBlogPosts, deleteBlogPost } from "../../api/blogApi";
+import { getAdminBlogPosts, deleteBlogPost } from "../../api/blogApi";
 
 const { Search } = Input;
 const { Option } = Select;
@@ -32,7 +32,7 @@ const BlogListPage = () => {
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({
     current: 1,
-    pageSize: 10,
+    pageSize: 50,
     total: 0,
   });
   const [filters, setFilters] = useState({
@@ -47,16 +47,17 @@ const BlogListPage = () => {
       const queryParams = {
         page: params.pagination?.current || current,
         limit: params.pagination?.pageSize || pageSize,
-        status: filters.status,
+        status: filters.status || "",
         search: filters.search,
         ...params,
       };
 
-      const response = await getBlogPosts(queryParams);
+      const response = await getAdminBlogPosts(queryParams);
 
       setPosts(response.data?.posts || response.posts || []);
       setPagination({
         ...pagination,
+        pageSize: params.pagination?.pageSize || pageSize,
         total: response.data?.total || response.total || 0,
         current: response.data?.currentPage || response.currentPage || 1,
       });
