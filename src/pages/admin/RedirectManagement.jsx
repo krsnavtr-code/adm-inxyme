@@ -36,7 +36,7 @@ const RedirectManagement = () => {
   const fetchRedirects = async () => {
     try {
       setLoading(true);
-      const response = await api.get(`/redirects?page=${page}&limit=10`);
+      const response = await api.get(`/redirects?page=${page}&limit=50`);
       setRedirects(response.data.data);
       setTotalPages(response.data.pagination.pages);
     } catch (error) {
@@ -83,15 +83,10 @@ const RedirectManagement = () => {
     e.preventDefault();
 
     try {
-      // Normalize URLs to store just the path if full URL is provided
       const normalizedData = {
         ...formData,
-        sourceUrl: formData.sourceUrl.replace(/^https?:\/\/[^\/]+/, ""), // Remove domain from source
-        targetUrl: formData.targetUrl.startsWith("http")
-          ? formData.targetUrl
-          : formData.targetUrl.startsWith("/")
-            ? `${window.location.origin}${formData.targetUrl}`
-            : `${window.location.origin}/${formData.targetUrl}`,
+        sourceUrl: formData.sourceUrl.trim(),
+        targetUrl: formData.targetUrl.trim(),
       };
 
       if (editingRedirect) {
@@ -211,10 +206,7 @@ const RedirectManagement = () => {
                 <thead className="bg-gray-50">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Source URL
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Target URL
+                      Source URL == Target URL
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Status Code
@@ -245,9 +237,7 @@ const RedirectManagement = () => {
                             <FiCopy className="w-4 h-4" />
                           </button>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
+                        <div className="flex items-center mt-2">
                           <code className="text-sm text-gray-900 bg-gray-100 px-2 py-1 rounded">
                             {redirect.targetUrl}
                           </code>
@@ -274,7 +264,11 @@ const RedirectManagement = () => {
                         <div className="flex items-center space-x-2">
                           <button
                             onClick={() => handleToggle(redirect._id)}
-                            className="text-indigo-600 hover:text-indigo-700"
+                            className={
+                              redirect.isActive
+                                ? "text-green-600 hover:text-green-700"
+                                : "text-red-500 hover:text-red-600"
+                            }
                             title={
                               redirect.isActive ? "Deactivate" : "Activate"
                             }
