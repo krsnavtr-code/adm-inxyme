@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../../contexts/AuthContext";
 import * as adminApi from "../../api/adminApi";
+import api from "../../api/axios";
+import { toast } from "react-hot-toast";
 
 const AdminDashboard = () => {
   const { currentUser } = useAuth();
@@ -12,6 +14,9 @@ const AdminDashboard = () => {
   });
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState(null);
+  const [sitemapLoading, setSitemapLoading] = useState(false);
+  const [sitemapPreview, setSitemapPreview] = useState(null);
+  const [showSitemapModal, setShowSitemapModal] = useState(false);
 
   useEffect(() => {
     fetchDashboardData();
@@ -62,6 +67,28 @@ const AdminDashboard = () => {
     return pagePermission?.canView || false;
   };
 
+  const handleRegenerateSitemap = async () => {
+    try {
+      setSitemapLoading(true);
+      const response = await api.post("/sitemap/regenerate");
+      if (response.data?.success) {
+        setSitemapPreview({
+          xml: response.data.xml,
+          urlCount: response.data.urlCount,
+        });
+        setShowSitemapModal(true);
+        toast.success(`Sitemap regenerated (${response.data.urlCount} URLs)`);
+      } else {
+        toast.error("Failed to regenerate sitemap");
+      }
+    } catch (error) {
+      console.error("Error regenerating sitemap:", error);
+      toast.error("Failed to regenerate sitemap");
+    } finally {
+      setSitemapLoading(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -82,6 +109,23 @@ const AdminDashboard = () => {
             </span>
           )}
         </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <button
+            onClick={handleRegenerateSitemap}
+            disabled={sitemapLoading}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium"
+          >
+            {sitemapLoading ? "Regenerating Sitemap..." : "Regenerate & Preview Sitemap"}
+          </button>
+          <a
+            href="https://www.inxyme.com/sitemap.xml"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium"
+          >
+            Open Live Sitemap
+          </a>
+        </div>
       </div>
 
       {/* Stats Grid */}
@@ -364,6 +408,36 @@ const AdminDashboard = () => {
           </div>
         </div>
       </div>
+      {showSitemapModal && sitemapPreview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[85vh] flex flex-col p-6">
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Sitemap Preview ({sitemapPreview.urlCount} URLs)
+                </h3>
+                <a
+                  href="https://www.inxyme.com/sitemap.xml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-indigo-600 hover:underline"
+                >
+                  https://www.inxyme.com/sitemap.xml
+                </a>
+              </div>
+              <button
+                onClick={() => setShowSitemapModal(false)}
+                className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+            <pre className="flex-1 overflow-auto bg-gray-900 text-gray-100 p-4 rounded-lg text-xs">
+              {sitemapPreview.xml}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
