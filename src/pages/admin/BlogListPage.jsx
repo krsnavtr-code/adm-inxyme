@@ -120,13 +120,20 @@ const BlogListPage = () => {
       render: (text, record) => (
         <div className="flex items-start gap-3">
           {/* Featured Image Thumbnail */}
-          <Avatar
-            shape="square"
-            size={56}
-            src={record.featuredImage}
-            icon={<PictureOutlined />}
-            className="bg-gray-100 dark:bg-gray-700 flex-shrink-0 border border-gray-200 dark:border-gray-600 rounded-md"
-          />
+          {record.featuredImage ? (
+            <img
+              src={record.featuredImage}
+              alt={text}
+              className="h-14 w-auto object-contain flex-shrink-0 bg-gray-100 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 rounded-md"
+            />
+          ) : (
+            <Avatar
+              shape="square"
+              size={56}
+              icon={<PictureOutlined />}
+              className="bg-gray-100 dark:bg-gray-700 flex-shrink-0 border border-gray-200 dark:border-gray-600 rounded-md"
+            />
+          )}
           <div className="flex flex-col overflow-hidden">
             <Link
               to={`/admin/blog/edit/${record._id}`}
@@ -242,13 +249,17 @@ const BlogListPage = () => {
       render: (_, record) => (
         <Space size="small">
           <Tooltip title="View Live">
-            <Link to={`/blog/${record.slug}`} target="_blank">
+            <a
+              href={`https://www.inxyme.com/blog/${record.slug}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               <Button
                 type="text"
                 icon={<EyeOutlined />}
                 className="text-gray-500 hover:text-blue-500"
               />
-            </Link>
+            </a>
           </Tooltip>
           <Tooltip title="Edit Post">
             <Link to={`/admin/blog/edit/${record._id}`}>
