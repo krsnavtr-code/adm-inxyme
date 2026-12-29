@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 import { getCategories } from "../../api/categoryApi";
 import { getCourses, deleteCourse } from "../../api/courseApi";
 import userApi from "../../api/userApi";
+import api from "../../api/axios";
 import { toast } from "react-hot-toast";
 import { io } from "socket.io-client";
 
@@ -15,6 +16,31 @@ const AdminDashboard = () => {
   const [courses, setCourses] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [sitemapLoading, setSitemapLoading] = useState(false);
+  const [sitemapPreview, setSitemapPreview] = useState(null);
+  const [showSitemapModal, setShowSitemapModal] = useState(false);
+
+  const handleRegenerateSitemap = async () => {
+    try {
+      setSitemapLoading(true);
+      const response = await api.post("/sitemap/regenerate");
+      if (response.data?.success) {
+        setSitemapPreview({
+          xml: response.data.xml,
+          urlCount: response.data.urlCount,
+        });
+        setShowSitemapModal(true);
+        toast.success(`Sitemap regenerated (${response.data.urlCount} URLs)`);
+      } else {
+        toast.error("Failed to regenerate sitemap");
+      }
+    } catch (error) {
+      console.error("Error regenerating sitemap:", error);
+      toast.error("Failed to regenerate sitemap");
+    } finally {
+      setSitemapLoading(false);
+    }
+  };
 
   const handleDeleteCourse = async (id) => {
     if (window.confirm("Are you sure you want to delete this course?")) {
@@ -144,9 +170,28 @@ const AdminDashboard = () => {
   );
   return (
     <div className="p-6">
-      <h2 className="text-2xl font-semibold text-gray-800 mb-6">
-        Dashboard Overview
-      </h2>
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+        <h2 className="text-2xl font-semibold text-gray-800">
+          Dashboard Overview
+        </h2>
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={handleRegenerateSitemap}
+            disabled={sitemapLoading}
+            className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 text-sm font-medium"
+          >
+            {sitemapLoading ? "Regenerating Sitemap..." : "Regenerate & Preview Sitemap"}
+          </button>
+          <a
+            href="https://www.inxyme.com/sitemap.xml"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 text-sm font-medium"
+          >
+            Open Live Sitemap
+          </a>
+        </div>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
         {/* Categories Card */}
@@ -310,6 +355,36 @@ const AdminDashboard = () => {
           </div>
         </div>
       </div>
+      {showSitemapModal && sitemapPreview && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+          <div className="bg-white rounded-lg max-w-4xl w-full max-h-[85vh] flex flex-col p-6">
+            <div className="flex justify-between items-center mb-4">
+              <div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  Sitemap Preview ({sitemapPreview.urlCount} URLs)
+                </h3>
+                <a
+                  href="https://www.inxyme.com/sitemap.xml"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-indigo-600 hover:underline"
+                >
+                  https://www.inxyme.com/sitemap.xml
+                </a>
+              </div>
+              <button
+                onClick={() => setShowSitemapModal(false)}
+                className="px-3 py-1 text-sm border border-gray-300 rounded-lg hover:bg-gray-50"
+              >
+                Close
+              </button>
+            </div>
+            <pre className="flex-1 overflow-auto bg-gray-900 text-gray-100 p-4 rounded-lg text-xs">
+              {sitemapPreview.xml}
+            </pre>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
