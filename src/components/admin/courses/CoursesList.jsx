@@ -10,7 +10,7 @@ import {
   FaDownload,
   FaPaperPlane,
 } from "react-icons/fa";
-import { getCourses, getCategoriesForForm } from "../../../api/courseApi";
+import { getCourses, getCategoriesForForm, uploadCourseImage } from "../../../api/courseApi";
 import api from "../../../api/axios";
 import SendCoursePdfModal from "./SendCoursePdfModal";
 
@@ -32,6 +32,59 @@ const CoursesList = () => {
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [togglingStatus, setTogglingStatus] = useState(null);
   const [previewBrochure, setPreviewBrochure] = useState(null);
+  const [uploadingBrochureId, setUploadingBrochureId] = useState(null);
+
+  const handleUploadBrochure = async (course, file) => {
+    if (!file) return;
+    try {
+      setUploadingBrochureId(course._id);
+      const formData = new FormData();
+      formData.append("image", file);
+      const uploadRes = await uploadCourseImage(formData);
+      const uploadedUrl =
+        uploadRes?.url ||
+        uploadRes?.data?.url ||
+        uploadRes?.filePath ||
+        uploadRes?.data?.filePath;
+
+      if (!uploadedUrl) {
+        toast.error("Failed to get uploaded brochure URL");
+        return;
+      }
+
+      await api.put(`/courses/${course._id}`, { brochureUrl: uploadedUrl });
+      setCourses((prev) =>
+        prev.map((c) =>
+          c._id === course._id ? { ...c, brochureUrl: uploadedUrl } : c,
+        ),
+      );
+      toast.success("Brochure uploaded successfully");
+    } catch (error) {
+      console.error("Error uploading brochure:", error);
+      toast.error("Failed to upload brochure");
+    } finally {
+      setUploadingBrochureId(null);
+    }
+  };
+
+  const handleRemoveBrochure = async (course) => {
+    if (!window.confirm(`Remove brochure from "${course.title}"?`)) return;
+    try {
+      setUploadingBrochureId(course._id);
+      await api.put(`/courses/${course._id}`, { brochureUrl: "" });
+      setCourses((prev) =>
+        prev.map((c) =>
+          c._id === course._id ? { ...c, brochureUrl: "" } : c,
+        ),
+      );
+      toast.success("Brochure removed");
+    } catch (error) {
+      console.error("Error removing brochure:", error);
+      toast.error("Failed to remove brochure");
+    } finally {
+      setUploadingBrochureId(null);
+    }
+  };
 
   const [pdfUrls, setPdfUrls] = useState(() => {
     const saved = localStorage.getItem("pdfUrls");
@@ -319,28 +372,49 @@ const CoursesList = () => {
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
                       {course.brochureUrl ? (
-                        <button
-                          onClick={() => {
-                            const rawUrl = course.brochureUrl;
-                            const baseUrl =
-                              import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/?$/, "") ||
-                              "https://www.inxyme.com";
-                            const fullUrl = /^https?:\/\//i.test(rawUrl)
-                              ? rawUrl
-                              : `${baseUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
-                            setPreviewBrochure({
-                              title: course.title,
-                              url: fullUrl,
-                            });
-                          }}
-                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors"
-                        >
-                          Open
-                        </button>
+                        <div className="group inline-flex items-center gap-1.5">
+                          <button
+                            onClick={() => {
+                              const rawUrl = course.brochureUrl;
+                              const baseUrl =
+                                import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/?$/, "") ||
+                                "https://www.inxyme.com";
+                              const fullUrl = /^https?:\/\//i.test(rawUrl)
+                                ? rawUrl
+                                : `${baseUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+                              setPreviewBrochure({
+                                title: course.title,
+                                url: fullUrl,
+                              });
+                            }}
+                            className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors"
+                          >
+                            Open
+                          </button>
+                          <button
+                            onClick={() => handleRemoveBrochure(course)}
+                            disabled={uploadingBrochureId === course._id}
+                            title="Delete Brochure"
+                            className="opacity-0 group-hover:opacity-100 p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-opacity"
+                          >
+                            <FaTrash size={11} />
+                          </button>
+                        </div>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">
-                          Not Added
-                        </span>
+                        <label className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 cursor-pointer transition-colors">
+                          {uploadingBrochureId === course._id ? "Uploading..." : "+ Add"}
+                          <input
+                            type="file"
+                            accept=".pdf,application/pdf"
+                            className="hidden"
+                            disabled={uploadingBrochureId === course._id}
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file) handleUploadBrochure(course, file);
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
                       )}
                     </td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
