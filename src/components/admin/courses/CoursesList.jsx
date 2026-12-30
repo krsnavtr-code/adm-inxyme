@@ -54,7 +54,7 @@ const CoursesList = () => {
         return;
       }
 
-      await api.put(`/courses/${course._id}`, { brochureUrl: uploadedUrl });
+      await api.patch(`/courses/${course._id}/brochure`, { brochureUrl: uploadedUrl });
       setCourses((prev) =>
         prev.map((c) =>
           c._id === course._id ? { ...c, brochureUrl: uploadedUrl } : c,
@@ -73,7 +73,7 @@ const CoursesList = () => {
     if (!window.confirm(`Remove brochure from "${course.title}"?`)) return;
     try {
       setUploadingBrochureId(course._id);
-      await api.put(`/courses/${course._id}`, { brochureUrl: "" });
+      await api.patch(`/courses/${course._id}/brochure`, { brochureUrl: "" });
       setCourses((prev) =>
         prev.map((c) =>
           c._id === course._id ? { ...c, brochureUrl: "" } : c,
