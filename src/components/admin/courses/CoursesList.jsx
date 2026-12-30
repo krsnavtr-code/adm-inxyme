@@ -42,6 +42,8 @@ const CoursesList = () => {
       formData.append("image", file);
       const uploadRes = await uploadCourseImage(formData);
       const uploadedUrl =
+        uploadRes?.location ||
+        uploadRes?.fullUrl ||
         uploadRes?.url ||
         uploadRes?.data?.url ||
         uploadRes?.filePath ||
