@@ -281,8 +281,8 @@ const CoursesList = () => {
                       <div className="text-sm font-semibold text-gray-800">
                         {course.title}
                       </div>
-                      <div className="text-[10px] text-gray-400 uppercase font-medium">
-                        {course.level}
+                      <div className="text-[10px] text-gray-400 font-medium truncate">
+                        /course/{course.slug || course._id}
                       </div>
                     </td>
                     <td className="px-3 py-2 text-xs text-gray-600">
