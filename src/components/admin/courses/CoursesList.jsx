@@ -380,7 +380,7 @@ const CoursesList = () => {
                               const rawUrl = course.brochureUrl;
                               const baseUrl =
                                 import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/?$/, "") ||
-                                "https://www.inxyme.com";
+                                window.location.origin;
                               const fullUrl = /^https?:\/\//i.test(rawUrl)
                                 ? rawUrl
                                 : `${baseUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
