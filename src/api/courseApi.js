@@ -63,7 +63,7 @@ export const getCourses = async (queryParams = "", isAdmin = false) => {
     // Ensure we're including all necessary fields
     params.set(
       "fields",
-      "title,slug,description,image,category,instructor,price,showOnHome,isPublished,level",
+      "title,slug,description,image,category,instructor,price,showOnHome,isPublished,level,brochureUrl",
     );
 
     // console.log('Making API request to /courses with params:', Object.fromEntries(params));

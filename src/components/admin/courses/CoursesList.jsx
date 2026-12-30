@@ -31,6 +31,7 @@ const CoursesList = () => {
   const [showSendPdfModal, setShowSendPdfModal] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState(null);
   const [togglingStatus, setTogglingStatus] = useState(null);
+  const [previewBrochure, setPreviewBrochure] = useState(null);
 
   const [pdfUrls, setPdfUrls] = useState(() => {
     const saved = localStorage.getItem("pdfUrls");
@@ -256,6 +257,9 @@ const CoursesList = () => {
                 <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-400 uppercase">
                   Status
                 </th>
+                <th className="px-3 py-2 text-left text-[10px] font-bold text-gray-400 uppercase">
+                  Brochure
+                </th>
                 <th className="px-4 py-2 text-right text-[10px] font-bold text-gray-400 uppercase">
                   Actions
                 </th>
@@ -313,6 +317,32 @@ const CoursesList = () => {
                         )}
                       </button>
                     </td>
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      {course.brochureUrl ? (
+                        <button
+                          onClick={() => {
+                            const rawUrl = course.brochureUrl;
+                            const baseUrl =
+                              import.meta.env.VITE_API_BASE_URL?.replace(/\/api\/?$/, "") ||
+                              "https://www.inxyme.com";
+                            const fullUrl = /^https?:\/\//i.test(rawUrl)
+                              ? rawUrl
+                              : `${baseUrl}${rawUrl.startsWith("/") ? "" : "/"}${rawUrl}`;
+                            setPreviewBrochure({
+                              title: course.title,
+                              url: fullUrl,
+                            });
+                          }}
+                          className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition-colors"
+                        >
+                          Open
+                        </button>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-gray-100 text-gray-500">
+                          Not Added
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-2 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end space-x-1">
                         <a
@@ -331,50 +361,6 @@ const CoursesList = () => {
                         >
                           <FaEdit size={12} />
                         </Link>
-                        <button
-                          onClick={() => {
-                            setSelectedCourse(course);
-                            setShowSendPdfModal(true);
-                          }}
-                          className="p-1.5 text-emerald-500 hover:bg-white border border-transparent hover:border-emerald-100 rounded shadow-sm"
-                        >
-                          <FaPaperPlane size={12} />
-                        </button>
-                        {pdfUrls[course._id] ? (
-                          <>
-                            <a
-                              href={pdfUrls[course._id].url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-1.5 text-indigo-500 hover:bg-white border border-transparent hover:border-indigo-100 rounded shadow-sm"
-                            >
-                              <FaDownload size={12} />
-                            </a>
-                            <button
-                              onClick={() => handleDeletePdf(course)}
-                              disabled={deletingPdf === course._id}
-                              className="p-1.5 text-red-500 hover:bg-white border border-transparent hover:border-red-100 rounded shadow-sm"
-                            >
-                              {deletingPdf === course._id ? (
-                                <div className="h-3 w-3 animate-spin border-2 border-red-500 border-t-transparent rounded-full" />
-                              ) : (
-                                <FaTrash size={12} />
-                              )}
-                            </button>
-                          </>
-                        ) : (
-                          <button
-                            onClick={() => handleGeneratePdf(course)}
-                            disabled={generatingPdf === course._id}
-                            className="p-1.5 text-gray-400 hover:bg-white border border-transparent hover:border-gray-200 rounded shadow-sm"
-                          >
-                            {generatingPdf === course._id ? (
-                              <div className="h-3 w-3 animate-spin border-2 border-indigo-500 border-t-transparent rounded-full" />
-                            ) : (
-                              <FaFilePdf size={12} />
-                            )}
-                          </button>
-                        )}
                       </div>
                     </td>
                   </tr>
@@ -395,6 +381,38 @@ const CoursesList = () => {
           }}
           onSuccess={fetchCourses}
         />
+      )}
+      {previewBrochure && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-4xl h-[85vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+              <h3 className="text-sm font-bold text-gray-800 truncate pr-4">
+                Brochure: {previewBrochure.title}
+              </h3>
+              <div className="flex items-center gap-2">
+                <a
+                  href={previewBrochure.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3 py-1 text-xs font-medium text-indigo-600 border border-indigo-200 rounded hover:bg-indigo-50"
+                >
+                  Open in New Tab
+                </a>
+                <button
+                  onClick={() => setPreviewBrochure(null)}
+                  className="px-3 py-1 text-xs font-medium text-gray-600 border border-gray-200 rounded hover:bg-gray-100"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={previewBrochure.url}
+              title={`Brochure - ${previewBrochure.title}`}
+              className="w-full flex-1 border-0"
+            />
+          </div>
+        </div>
       )}
     </div>
   );

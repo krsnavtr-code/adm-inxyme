@@ -293,7 +293,8 @@ const ReviewsPage = () => {
             Student Reviews & Verification
           </h1>
           <p className="text-gray-600 text-sm mt-1">
-            Manage course reviews and video testimonials submitted by students, verify them for authenticity, and share 1-click links.
+            
+             submitted by students, verify them for authenticity, and share 1-click links.
           </p>
         </div>
         <button
