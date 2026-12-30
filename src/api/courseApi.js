@@ -7,6 +7,7 @@ export const uploadCourseImage = async (formData) => {
     const uploadAxios = axios.create({
       baseURL: import.meta.env.VITE_API_BASE_URL,
       withCredentials: true,
+      timeout: 120000,
       headers: {
         "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${localStorage.getItem("token")}`,
