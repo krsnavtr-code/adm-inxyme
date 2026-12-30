@@ -124,6 +124,20 @@ const SuccessStoryList = () => {
     }
   };
 
+  const handleToggleStatus = async (record) => {
+    try {
+      const nextStatus = record.status === "published" ? "draft" : "published";
+      await updateSuccessStory(record._id, { status: nextStatus });
+      message.success(
+        `${record.name} status updated to ${nextStatus === "published" ? "Published" : "Draft"}`
+      );
+      fetchStories();
+    } catch (error) {
+      console.error("Error updating status:", error);
+      message.error("Failed to update status");
+    }
+  };
+
   const handleSeedDefaults = async () => {
     try {
       setSeeding(true);
@@ -230,8 +244,13 @@ const SuccessStoryList = () => {
       title: "Status",
       dataIndex: "status",
       key: "status",
-      render: (status) => (
-        <Tag color={status === "published" ? "success" : "default"}>
+      render: (status, record) => (
+        <Tag
+          color={status === "published" ? "success" : "default"}
+          className="cursor-pointer select-none"
+          onClick={() => handleToggleStatus(record)}
+          title="Click to toggle Published / Draft"
+        >
           {status === "published" ? "Published" : "Draft"}
         </Tag>
       ),
@@ -302,15 +321,6 @@ const SuccessStoryList = () => {
         </div>
 
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            icon={<ReloadOutlined spin={seeding} />}
-            onClick={handleSeedDefaults}
-            loading={seeding}
-            className="text-xs"
-            title="Reset/Seed default cards if empty"
-          >
-            Restore Default Cards
-          </Button>
           <Link to="/admin/success-stories/new">
             <Button
               type="primary"
